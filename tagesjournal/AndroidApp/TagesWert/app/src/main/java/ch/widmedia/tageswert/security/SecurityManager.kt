@@ -92,7 +92,7 @@ object SecurityManager {
         val prefs = getSecurePrefs(context)
         val now = System.currentTimeMillis()
         val lastOpen = prefs.getLong(PREF_LAST_OPEN_TIME, 0L)
-        var streak = maxOf(1, prefs.getInt(PREF_STREAK_COUNT, 0))
+        var streak = prefs.getInt(PREF_STREAK_COUNT, 0)
         var longestStreak = prefs.getInt(PREF_LONGEST_STREAK_COUNT, 0)
 
         if (lastOpen == 0L) {
@@ -103,14 +103,16 @@ object SecurityManager {
             val lastDate = lastInstant.atZone(ZoneId.systemDefault()).toLocalDate()
             val today = nowInstant.atZone(ZoneId.systemDefault()).toLocalDate()
 
-            val diffHours = Duration.between(lastInstant, nowInstant).toHours()
+            val diffDays = java.time.temporal.ChronoUnit.DAYS.between(lastDate, today)
 
-            if (today.isAfter(lastDate)) {
-                if (diffHours < 48) {
-                    streak++
-                } else {
-                    streak = 1
-                }
+            if (today.isEqual(lastDate)) {
+                // Same day unlock, streak count remains unchanged
+            } else if (diffDays == 1L || Duration.between(lastInstant, nowInstant).toHours() < 48) {
+                // Increase streak if it's the next day or within 48h
+                streak++
+            } else {
+                // Reset streak to 1 if more than 48h or gap > 1 day
+                streak = 1
             }
         }
 

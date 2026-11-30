@@ -689,7 +689,7 @@ fun StatistikSektion(
                                 .height((heightFactor * 70).dp)
                                 .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                                 .background(
-                                    if (stat.anzahl > 0) ratingColor(stat.durchschnitt.toInt()) 
+                                    if (stat.anzahl > 0) ratingColor(stat.durchschnitt)
                                     else DividerColor.copy(alpha = 0.3f)
                                 )
                         )

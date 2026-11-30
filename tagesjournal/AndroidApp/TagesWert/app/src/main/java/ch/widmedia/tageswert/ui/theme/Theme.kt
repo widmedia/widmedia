@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ch.widmedia.tageswert.R
+import kotlin.math.floor
 
 // ── Farben ──────────────────────────────────────────────────────────────────
 val Chamois       = Color(0xFFF5EDD6)     // warm parchment background
@@ -55,6 +57,17 @@ fun ratingColor(rating: Int): Color = when (rating) {
     9    -> Color(0xFF3A9B6F) // forest green
     10   -> Color(0xFF1A7A54) // deep forest
     else -> SlateGray         // fallback
+}
+
+// Continuous rating color: blends between the two neighboring rating colors,
+// e.g. 7.5 lies halfway between the colors for 7 and 8.
+fun ratingColor(rating: Double): Color {
+    if (rating.isNaN()) return SlateGray
+    val clamped = rating.coerceIn(1.0, 10.0)
+    val lower = floor(clamped).toInt()
+    if (lower >= 10) return ratingColor(10)
+    val fraction = (clamped - lower).toFloat()
+    return lerp(ratingColor(lower), ratingColor(lower + 1), fraction)
 }
 
 // ── Fonts ────────────────────────────────────────────────────────────────────
