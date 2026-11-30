@@ -2,6 +2,7 @@
 
 ## Refinement
 This list is updated as soon as the stuff works, only the next few points (TODOs) are listed
+1. the login streak does not behave as expected. The pill shall be displayed on every unlock and increase every new day (just look at the date, no need to check the hours). The current streak shall be reset (to 1) when the last login/unlock is older than 48h.
 1. in the calender view: add swiping support. When swiping left, go to previous month; swiping right to next month.
 1. (maybe) use another color for the button outline. The dark-blue already used. And maybe add a light blue background to the button.  
 1. (maybe) apply the material 3 expressive design to the app.  
