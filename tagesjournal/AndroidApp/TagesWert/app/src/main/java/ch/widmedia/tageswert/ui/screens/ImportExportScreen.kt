@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -39,7 +41,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
@@ -55,6 +57,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,9 +70,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import ch.widmedia.tageswert.MainActivity
@@ -662,15 +663,25 @@ fun PasswortFeld(
     sichtbar: Boolean,
     onSichtbarToggle: () -> Unit
 ) {
-    OutlinedTextField(
-        value = wert,
-        onValueChange = onWertChange,
+    val state = rememberTextFieldState(wert)
+    val aktuellerOnWertChange by rememberUpdatedState(onWertChange)
+
+    // Benutzereingaben nach aussen melden
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }
+            .collect { aktuellerOnWertChange(it) }
+    }
+    // Externe Änderungen (z.B. Zurücksetzen) ins Feld übernehmen
+    LaunchedEffect(wert) {
+        if (state.text.toString() != wert) state.setTextAndPlaceCursorAtEnd(wert)
+    }
+
+    OutlinedSecureTextField(
+        state = state,
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        visualTransformation = if (sichtbar) VisualTransformation.None
-                               else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        textObfuscationMode = if (sichtbar) TextObfuscationMode.Visible
+                              else TextObfuscationMode.Hidden,
         trailingIcon = {
             IconButton(onClick = onSichtbarToggle) {
                 Icon(

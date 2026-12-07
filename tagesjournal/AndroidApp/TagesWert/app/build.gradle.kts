@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "ch.widmedia.tageswert"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "ch.widmedia.tageswert_tst"
