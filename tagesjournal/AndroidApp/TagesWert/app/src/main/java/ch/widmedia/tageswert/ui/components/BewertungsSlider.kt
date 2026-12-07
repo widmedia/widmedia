@@ -16,7 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,11 +86,21 @@ fun BewertungsSlider(
         Spacer(modifier = Modifier.height(8.dp))
 
         // Slider
-        Slider(
+        val sliderState = rememberSliderState(
             value = bewertung.toFloat(),
-            onValueChange = { onBewertungChange(it.roundToInt()) },
-            valueRange = 1f..10f,
             steps = 8,
+            trackRange = 1f..10f
+        )
+        // Keep slider in sync when the rating changes from outside (e.g. loaded entry)
+        LaunchedEffect(bewertung) {
+            sliderState.value = bewertung.toFloat()
+        }
+        Slider(
+            state = sliderState,
+            onValueChange = {
+                sliderState.value = it
+                onBewertungChange(it.roundToInt())
+            },
             modifier = Modifier.fillMaxWidth(),
             colors = SliderDefaults.colors(
                 thumbColor = ratingCol,
