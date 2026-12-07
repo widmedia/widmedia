@@ -11,7 +11,8 @@
     <string name="auth_subtitle"> </string>
     <string name="auth_prompt">Authentication required</string>
     <string name="auth_error">Authentication error</string>
-    <string name="auth_no_biometric">No fingerprint set up. This app only works with fingerprint. Please configure in settings.</string>
+    <string name="auth_no_biometric">No screen lock set up. Please set up a fingerprint or a PIN, pattern or password in the settings.</string>
+    <string name="auth_key_invalidated">The screen lock was removed or changed. The saved entries can no longer be decrypted.</string>
     <string name="auth_waiting">Tap to unlock</string>
     <string name="auth_welcome">Welcome back! ✓</string>
     <string name="auth_retry">Not recognized. Try again.</string>

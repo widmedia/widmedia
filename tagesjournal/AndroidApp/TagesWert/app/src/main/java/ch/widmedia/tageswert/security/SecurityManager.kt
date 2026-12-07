@@ -3,15 +3,19 @@
 package ch.widmedia.tageswert.security
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import java.security.KeyStore
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -20,8 +24,11 @@ import javax.crypto.spec.SecretKeySpec
 object SecurityManager {
 
     private const val PREFS_NAME         = "tageswert_secure_prefs"
-    private const val PREF_DB_PASSPHRASE = "db_passphrase"
-    private const val PREF_EXPORT_PASS   = "export_password"
+    private const val PREF_DB_PASSPHRASE = "db_passphrase" // legacy, unprotected; migrated on first unlock
+    private const val PREF_DB_PASSPHRASE_WRAPPED = "db_passphrase_wrapped"
+    private const val ANDROID_KEYSTORE   = "AndroidKeyStore"
+    private const val DB_WRAP_KEY_ALIAS  = "tageswert_db_wrap_key"
+    private const val PREF_EXPORT_PASS   = "export_password" // legacy, unprotected; moved to the encrypted DB
     private const val PREF_LAST_EXPORT   = "last_export_time"
     private const val PREF_FIRST_START   = "first_start_time"
     private const val PREF_INTRO_SHOWN   = "intro_shown"
@@ -43,24 +50,110 @@ object SecurityManager {
         0x32, 0x30, 0x32, 0x35, 0x57, 0x49, 0x44, 0x4D,
     )
 
-    // ── DB passphrase ─────────────────────────────────────────────────────────
+    // ── DB passphrase (bound to user authentication) ──────────────────────────
+    //
+    // The DB passphrase is stored only in encrypted form. It is wrapped with an
+    // AndroidKeyStore key that can be used only right after the user has
+    // authenticated with a strong biometric or the device PIN/pattern/password
+    // (timeout 0 = every single use needs a fresh authentication).
+    //
+    // Flow:
+    //   1. createDbUnlockCipher()  -> Cipher, passed to BiometricPrompt as CryptoObject
+    //   2. user authenticates      -> Keystore unlocks the cipher
+    //   3. unlockDbPassphrase()    -> decrypts (or on first run: creates) the passphrase
 
-    fun getOrCreateDbPassphrase(context: Context): CharArray {
-        val prefs = getSecurePrefs(context)
-        val existing = prefs.getString(PREF_DB_PASSPHRASE, null)
-        return existing?.toCharArray() ?: generatePassphrase().also {
-            prefs.edit { putString(PREF_DB_PASSPHRASE, String(it)) }
+    /**
+     * Returns a cipher that must be authenticated via BiometricPrompt before it can be used.
+     * Decrypt mode if a wrapped passphrase exists, otherwise encrypt mode (first run / migration).
+     *
+     * @throws android.security.keystore.KeyPermanentlyInvalidatedException if the screen lock
+     *         was removed since the key was created. The DB can then no longer be opened.
+     */
+    fun createDbUnlockCipher(context: Context): Cipher {
+        val wrapped = getSecurePrefs(context).getString(PREF_DB_PASSPHRASE_WRAPPED, null)
+        val cipher = Cipher.getInstance(AES_GCM)
+        if (wrapped != null) {
+            val iv = Base64.decode(wrapped, Base64.NO_WRAP).copyOfRange(0, GCM_IV_LEN)
+            cipher.init(Cipher.DECRYPT_MODE, getDbWrapKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        } else {
+            // Start fresh: a previously generated key without stored data is useless
+            deleteDbWrapKey()
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateDbWrapKey())
         }
+        return cipher
+    }
+
+    /**
+     * Must be called with the cipher returned by a successful BiometricPrompt authentication.
+     */
+    fun unlockDbPassphrase(context: Context, authenticatedCipher: Cipher): CharArray {
+        val prefs = getSecurePrefs(context)
+        val wrapped = prefs.getString(PREF_DB_PASSPHRASE_WRAPPED, null)
+
+        if (wrapped != null) {
+            val bytes = Base64.decode(wrapped, Base64.NO_WRAP)
+            val plain = authenticatedCipher.doFinal(bytes.copyOfRange(GCM_IV_LEN, bytes.size))
+            return String(plain, Charsets.UTF_8).toCharArray().also { plain.fill(0) }
+        }
+
+        // First run or migration from the old, unprotected passphrase storage
+        val passphrase = prefs.getString(PREF_DB_PASSPHRASE, null)?.toCharArray()
+            ?: generatePassphrase()
+        val cipherText = authenticatedCipher.doFinal(String(passphrase).toByteArray(Charsets.UTF_8))
+        val stored = authenticatedCipher.iv + cipherText
+        prefs.edit(commit = true) {
+            putString(PREF_DB_PASSPHRASE_WRAPPED, Base64.encodeToString(stored, Base64.NO_WRAP))
+            remove(PREF_DB_PASSPHRASE)
+        }
+        return passphrase
+    }
+
+    private fun getDbWrapKey(): SecretKey =
+        (KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            .getKey(DB_WRAP_KEY_ALIAS, null) as? SecretKey)
+            ?: throw IllegalStateException("DB key missing")
+
+    private fun getOrCreateDbWrapKey(): SecretKey {
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        (ks.getKey(DB_WRAP_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+
+        val spec = KeyGenParameterSpec.Builder(
+            DB_WRAP_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(KEY_LEN_BITS)
+            .setUserAuthenticationRequired(true)
+            .setUserAuthenticationParameters(
+                0,
+                KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL,
+            )
+            // Adding a new fingerprint must not make the journal unreadable
+            .setInvalidatedByBiometricEnrollment(false)
+            .build()
+
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+            .apply { init(spec) }
+            .generateKey()
+    }
+
+    private fun deleteDbWrapKey() {
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (ks.containsAlias(DB_WRAP_KEY_ALIAS)) ks.deleteEntry(DB_WRAP_KEY_ALIAS)
     }
 
     // ── Export password ───────────────────────────────────────────────────────
 
-    fun saveExportPassword(context: Context, password: String) {
-        getSecurePrefs(context).edit { putString(PREF_EXPORT_PASS, password) }
-    }
+    // The export password now lives in the encrypted database (EintragRepository).
+    // These two only exist to move an old, unprotected value over once.
 
-    fun getExportPassword(context: Context): String? =
+    fun getLegacyExportPassword(context: Context): String? =
         getSecurePrefs(context).getString(PREF_EXPORT_PASS, null)
+
+    fun removeLegacyExportPassword(context: Context) {
+        getSecurePrefs(context).edit(commit = true) { remove(PREF_EXPORT_PASS) }
+    }
 
     fun saveLastExportTime(context: Context, time: Long) {
         getSecurePrefs(context).edit { putLong(PREF_LAST_EXPORT, time) }

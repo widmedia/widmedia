@@ -20,7 +20,6 @@ object ExportImportUtil {
     )
 
     fun getEncryptedExportData(
-        context: Context,
         eintraege: List<TagEintrag>,
         password: String,
     ): ByteArray {
@@ -28,10 +27,7 @@ object ExportImportUtil {
         val json = gson.toJson(exportData)
         val jsonBytes = json.toByteArray(Charsets.UTF_8)
 
-        // Save password to secure storage
-        SecurityManager.saveExportPassword(context, password)
-
-        // Encrypt with KeyStore key (password is used as IV seed)
+        // Encrypt with a key derived from the password (PBKDF2, AES-256-GCM)
         return SecurityManager.encryptExportData(jsonBytes, password)
     }
 

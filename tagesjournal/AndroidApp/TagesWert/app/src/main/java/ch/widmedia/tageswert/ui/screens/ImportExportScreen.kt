@@ -75,7 +75,6 @@ import androidx.compose.ui.unit.dp
 import ch.widmedia.tageswert.MainActivity
 import ch.widmedia.tageswert.R
 import ch.widmedia.tageswert.data.model.TagEintrag
-import ch.widmedia.tageswert.security.SecurityManager
 import ch.widmedia.tageswert.ui.ImportSummary
 import ch.widmedia.tageswert.ui.MainViewModel
 import ch.widmedia.tageswert.ui.TutorialStep
@@ -104,12 +103,13 @@ fun ImportExportScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val gespeichertesExportPasswort by viewModel.exportPasswort.collectAsState()
     val context = LocalContext.current
     val activity = context as? MainActivity
 
     ImportExportScreenContent(
         uiState = uiState,
-        initialExportPassword = SecurityManager.getExportPassword(context) ?: "",
+        initialExportPassword = gespeichertesExportPasswort ?: "",
         onZurueck = onZurueck,
         onLastExportUpdate = { viewModel.updateLastExportTime(context) },
         onGetEncryptedExportData = { pass, onRes -> viewModel.getEncryptedExportData(context, pass, onRes) },
@@ -157,6 +157,10 @@ fun ImportExportScreenContent(
     var successMessageToShow by remember { mutableStateOf<String?>(null) }
 
     var exportPasswort by remember { mutableStateOf(initialExportPassword) }
+    // The stored password is loaded asynchronously from the encrypted DB
+    LaunchedEffect(initialExportPassword) {
+        if (exportPasswort.isEmpty()) exportPasswort = initialExportPassword
+    }
     var exportPasswortSichtbar by remember { mutableStateOf(value = false) }
     var exportLaeuft by remember { mutableStateOf(value = false) }
 

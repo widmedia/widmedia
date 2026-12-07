@@ -122,6 +122,30 @@ class MainViewModel(private val repository: EintragRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    // Export password, loaded from the encrypted DB (null = not loaded yet)
+    private val _exportPasswort = MutableStateFlow<String?>(null)
+    val exportPasswort: StateFlow<String?> = _exportPasswort.asStateFlow()
+
+    /**
+     * Loads the export password from the encrypted DB. An old password from the
+     * unprotected storage is moved into the DB first and then deleted there.
+     */
+    fun ladeExportPasswort(context: Context) {
+        viewModelScope.launch {
+            try {
+                SecurityManager.getLegacyExportPassword(context)?.let { legacy ->
+                    if (repository.exportPasswort() == null) {
+                        repository.exportPasswortSpeichern(legacy)
+                    }
+                    SecurityManager.removeLegacyExportPassword(context)
+                }
+                _exportPasswort.value = repository.exportPasswort() ?: ""
+            } catch (_: Exception) {
+                _exportPasswort.value = ""
+            }
+        }
+    }
+
     // Inactivity and locking
     private var inactivityJob: Job? = null
     private val _shouldLock = MutableStateFlow(false)
@@ -410,7 +434,9 @@ class MainViewModel(private val repository: EintragRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 val eintraege = repository.alleEintraegeListe()
-                val data = ExportImportUtil.getEncryptedExportData(context, eintraege, password)
+                repository.exportPasswortSpeichern(password)
+                _exportPasswort.value = password
+                val data = ExportImportUtil.getEncryptedExportData(eintraege, password)
                 onResult(data)
             } catch (_: Exception) {
                 onResult(null)
