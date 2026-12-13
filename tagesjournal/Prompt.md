@@ -2,7 +2,7 @@
 
 ## Refinement
 This list is updated as soon as the stuff works, only the next few points (TODOs) are listed
-1. is it possible to minimize the dependencies? Are all of them necessary?
+1. How can I replace the securityCrypto library?
 1. Can you simplify the code? E.g. centralize code instead of writing the same stuff at multiple locations?
 1. Is the tutorial started at the very first start of the app? Once after installing the app?
 1. in the calender view: add swiping support. When swiping left, go to previous month; swiping right to next month.

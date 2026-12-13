@@ -27,11 +27,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import ch.widmedia.tageswert.ui.icons.Download
+import ch.widmedia.tageswert.ui.icons.FolderOpen
+import ch.widmedia.tageswert.ui.icons.Upload
+import ch.widmedia.tageswert.ui.icons.Visibility
+import ch.widmedia.tageswert.ui.icons.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
