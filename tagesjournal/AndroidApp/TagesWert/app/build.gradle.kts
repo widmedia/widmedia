@@ -17,7 +17,7 @@ android {
         minSdk = 35
         targetSdk = 37
         versionCode = 36
-        versionName = "2026.12.08"
+        versionName = "2026.12.13"
     }
 
     buildTypes {
@@ -65,7 +65,6 @@ dependencies {
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.security.crypto)
-    implementation(libs.gson)
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.ui.tooling)
 }
