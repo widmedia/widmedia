@@ -102,11 +102,6 @@ fun HauptScreen(
     val alleEintraege by viewModel.alleEintraege.collectAsState()
     val monatsStatistiken by viewModel.monatsStatistiken.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
-
-    LaunchedEffect(Unit) {
-        viewModel.loadLastExportTime(context)
-    }
 
     HauptScreenContent(
         alleEintraege = alleEintraege,
