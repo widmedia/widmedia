@@ -16,8 +16,8 @@ android {
         applicationId = "ch.widmedia.tageswert_tst"
         minSdk = 35
         targetSdk = 37
-        versionCode = 37
-        versionName = "2026.12.14"
+        versionCode = 38
+        versionName = "2026.12.15"
     }
 
     buildTypes {
