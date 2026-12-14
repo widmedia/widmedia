@@ -3,12 +3,14 @@
 package ch.widmedia.tageswert.security
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import java.io.File
 import java.security.KeyStore
 import java.time.Duration
 import java.time.Instant
@@ -23,7 +25,10 @@ import javax.crypto.spec.SecretKeySpec
 
 object SecurityManager {
 
-    private const val PREFS_NAME         = "tageswert_secure_prefs"
+    private const val PREFS_NAME         = "tageswert_prefs"
+    // TODO: remove in the next release together with androidx.security:security-crypto
+    private const val LEGACY_PREFS_NAME  = "tageswert_secure_prefs" // EncryptedSharedPreferences
+    private const val LEGACY_MASTER_KEY_ALIAS = "_androidx_security_master_key_"
     private const val PREF_DB_PASSPHRASE = "db_passphrase" // legacy, unprotected; migrated on first unlock
     private const val PREF_DB_PASSPHRASE_WRAPPED = "db_passphrase_wrapped"
     private const val ANDROID_KEYSTORE   = "AndroidKeyStore"
@@ -70,7 +75,7 @@ object SecurityManager {
      *         was removed since the key was created. The DB can then no longer be opened.
      */
     fun createDbUnlockCipher(context: Context): Cipher {
-        val wrapped = getSecurePrefs(context).getString(PREF_DB_PASSPHRASE_WRAPPED, null)
+        val wrapped = getPrefs(context).getString(PREF_DB_PASSPHRASE_WRAPPED, null)
         val cipher = Cipher.getInstance(AES_GCM)
         if (wrapped != null) {
             val iv = Base64.decode(wrapped, Base64.NO_WRAP).copyOfRange(0, GCM_IV_LEN)
@@ -87,7 +92,7 @@ object SecurityManager {
      * Must be called with the cipher returned by a successful BiometricPrompt authentication.
      */
     fun unlockDbPassphrase(context: Context, authenticatedCipher: Cipher): CharArray {
-        val prefs = getSecurePrefs(context)
+        val prefs = getPrefs(context)
         val wrapped = prefs.getString(PREF_DB_PASSPHRASE_WRAPPED, null)
 
         if (wrapped != null) {
@@ -97,14 +102,15 @@ object SecurityManager {
         }
 
         // First run or migration from the old, unprotected passphrase storage
-        val passphrase = prefs.getString(PREF_DB_PASSPHRASE, null)?.toCharArray()
+        val passphrase = getLegacyPrefsIfExists(context)
+            ?.getString(PREF_DB_PASSPHRASE, null)?.toCharArray()
             ?: generatePassphrase()
         val cipherText = authenticatedCipher.doFinal(String(passphrase).toByteArray(Charsets.UTF_8))
         val stored = authenticatedCipher.iv + cipherText
         prefs.edit(commit = true) {
             putString(PREF_DB_PASSPHRASE_WRAPPED, Base64.encodeToString(stored, Base64.NO_WRAP))
-            remove(PREF_DB_PASSPHRASE)
         }
+        removeLegacySecret(context, PREF_DB_PASSPHRASE)
         return passphrase
     }
 
@@ -149,21 +155,21 @@ object SecurityManager {
     // These two only exist to move an old, unprotected value over once.
 
     fun getLegacyExportPassword(context: Context): String? =
-        getSecurePrefs(context).getString(PREF_EXPORT_PASS, null)
+        getLegacyPrefsIfExists(context)?.getString(PREF_EXPORT_PASS, null)
 
     fun removeLegacyExportPassword(context: Context) {
-        getSecurePrefs(context).edit(commit = true) { remove(PREF_EXPORT_PASS) }
+        removeLegacySecret(context, PREF_EXPORT_PASS)
     }
 
     fun saveLastExportTime(context: Context, time: Long) {
-        getSecurePrefs(context).edit { putLong(PREF_LAST_EXPORT, time) }
+        getPrefs(context).edit { putLong(PREF_LAST_EXPORT, time) }
     }
 
     fun getLastExportTime(context: Context): Long =
-        getSecurePrefs(context).getLong(PREF_LAST_EXPORT, 0L)
+        getPrefs(context).getLong(PREF_LAST_EXPORT, 0L)
 
     fun getOrCreateFirstStartTime(context: Context): Long {
-        val prefs = getSecurePrefs(context)
+        val prefs = getPrefs(context)
         val existing = prefs.getLong(PREF_FIRST_START, 0L)
         return if (existing == 0L) {
             val now = System.currentTimeMillis()
@@ -175,14 +181,14 @@ object SecurityManager {
     }
 
     fun isIntroShown(context: Context): Boolean =
-        getSecurePrefs(context).getBoolean(PREF_INTRO_SHOWN, false)
+        getPrefs(context).getBoolean(PREF_INTRO_SHOWN, false)
 
     fun setIntroShown(context: Context, shown: Boolean) {
-        getSecurePrefs(context).edit { putBoolean(PREF_INTRO_SHOWN, shown) }
+        getPrefs(context).edit { putBoolean(PREF_INTRO_SHOWN, shown) }
     }
 
     fun updateAndGetStreak(context: Context): Pair<Int, Int> {
-        val prefs = getSecurePrefs(context)
+        val prefs = getPrefs(context)
         val now = System.currentTimeMillis()
         val lastOpen = prefs.getLong(PREF_LAST_OPEN_TIME, 0L)
         var streak = prefs.getInt(PREF_STREAK_COUNT, 0)
@@ -222,10 +228,10 @@ object SecurityManager {
     }
 
     fun getLongestEntryStreak(context: Context): Int =
-        getSecurePrefs(context).getInt(PREF_LONGEST_ENTRY_STREAK_COUNT, 0)
+        getPrefs(context).getInt(PREF_LONGEST_ENTRY_STREAK_COUNT, 0)
 
     fun saveLongestEntryStreak(context: Context, streak: Int) {
-        getSecurePrefs(context).edit { putInt(PREF_LONGEST_ENTRY_STREAK_COUNT, streak) }
+        getPrefs(context).edit { putInt(PREF_LONGEST_ENTRY_STREAK_COUNT, streak) }
     }
 
     // ── Export encryption (AES-256-GCM via PBKDF2) ───────────────────────────
@@ -275,14 +281,85 @@ object SecurityManager {
         return Base64.encodeToString(kg.generateKey().encoded, Base64.NO_WRAP).toCharArray()
     }
 
-    private fun getSecurePrefs(context: Context) = EncryptedSharedPreferences.create(
-        context,
-        PREFS_NAME,
-        MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .setUserAuthenticationRequired(false)
-            .build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    // ── Preferences ───────────────────────────────────────────────────────────
+    //
+    // Plain SharedPreferences: nothing in here is secret. The DB passphrase is
+    // stored only wrapped with the auth-bound Keystore key (see above), and
+    // allowBackup="false" keeps the file on the device.
+
+    @Volatile private var legacyMigrated = false
+
+    private fun getPrefs(context: Context): SharedPreferences {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!legacyMigrated) {
+            synchronized(this) {
+                if (!legacyMigrated) {
+                    migrateLegacyPrefs(context, prefs)
+                    legacyMigrated = true
+                }
+            }
+        }
+        return prefs
+    }
+
+    // ── Migration from EncryptedSharedPreferences ─────────────────────────────
+    // TODO: remove in the next release together with androidx.security:security-crypto
+
+    private val LEGACY_SECRETS = setOf(PREF_DB_PASSPHRASE, PREF_EXPORT_PASS)
+
+    /**
+     * Copies all non-secret values from the old encrypted file into the plain file.
+     * The two legacy plaintext secrets stay in the encrypted file until the existing
+     * migration code has consumed them; the old file is deleted once it is empty.
+     */
+    private fun migrateLegacyPrefs(context: Context, target: SharedPreferences) {
+        val legacy = getLegacyPrefsIfExists(context) ?: return
+        val toMove = legacy.all.filterKeys { it !in LEGACY_SECRETS }
+        if (toMove.isNotEmpty()) {
+            target.edit(commit = true) {
+                toMove.forEach { (key, value) ->
+                    if (target.contains(key)) return@forEach
+                    when (value) {
+                        is String  -> putString(key, value)
+                        is Long    -> putLong(key, value)
+                        is Int     -> putInt(key, value)
+                        is Boolean -> putBoolean(key, value)
+                        is Float   -> putFloat(key, value)
+                    }
+                }
+            }
+            legacy.edit(commit = true) { toMove.keys.forEach { remove(it) } }
+        }
+        deleteLegacyPrefsIfEmpty(context, legacy)
+    }
+
+    private fun removeLegacySecret(context: Context, key: String) {
+        val legacy = getLegacyPrefsIfExists(context) ?: return
+        legacy.edit(commit = true) { remove(key) }
+        deleteLegacyPrefsIfEmpty(context, legacy)
+    }
+
+    private fun deleteLegacyPrefsIfEmpty(context: Context, legacy: SharedPreferences) {
+        // getAll() of EncryptedSharedPreferences hides its own keyset entries
+        if (legacy.all.isNotEmpty()) return
+        context.deleteSharedPreferences(LEGACY_PREFS_NAME)
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (ks.containsAlias(LEGACY_MASTER_KEY_ALIAS)) ks.deleteEntry(LEGACY_MASTER_KEY_ALIAS)
+    }
+
+    /** Opens the old encrypted file only if it exists, so it is never re-created. */
+    private fun getLegacyPrefsIfExists(context: Context): SharedPreferences? {
+        val file = File(context.dataDir, "shared_prefs/$LEGACY_PREFS_NAME.xml")
+        if (!file.exists()) return null
+        return EncryptedSharedPreferences.create(
+            context,
+            LEGACY_PREFS_NAME,
+            MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .setUserAuthenticationRequired(false)
+                .build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }
 }
