@@ -903,10 +903,6 @@ fun UeberKarte(modifier: Modifier = Modifier) {
                     name = stringResource(R.string.about_dep_sqlcipher),
                     license = stringResource(R.string.license_bsd3)
                 )
-                DependencyItem(
-                    name = stringResource(R.string.about_dep_gson),
-                    license = stringResource(R.string.license_apache2)
-                )
             }
         }
     }

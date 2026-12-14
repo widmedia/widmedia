@@ -112,10 +112,9 @@
     <string name="about_website">widmedia.ch</string>
     <string name="about_feedback_text">Bug reports and feature requests can be sent to tageswert@widmedia.ch.</string>
     <string name="about_dependencies_title">Used Libraries and Licenses</string>
-    <string name="about_dep_androidx">AndroidX &amp; Jetpack Compose</string>
+    <string name="about_dep_androidx">AndroidX, Jetpack Compose &amp; Room</string>
     <string name="about_dep_kotlin">Kotlin</string>
     <string name="about_dep_sqlcipher">SQLCipher for Android</string>
-    <string name="about_dep_gson">Gson</string>
     <string name="license_apache2">Apache License 2.0</string>
     <string name="license_bsd3">BSD 3-Clause License</string>
 </resources>
