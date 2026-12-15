@@ -2,9 +2,8 @@
 
 ## Refinement
 This list is updated as soon as the stuff works, only the next few points (TODOs) are listed
-1. How can I replace the securityCrypto library?
+1. Proceed with the steps to replace the securityCrypto library? -> End of year
 1. Can you simplify the code? E.g. centralize code instead of writing the same stuff at multiple locations?
-1. Is the tutorial started at the very first start of the app? Once after installing the app?
 1. in the calender view: add swiping support. When swiping left, go to previous month; swiping right to next month.
 1. (maybe) use another color for the button outline. The dark-blue already used. And maybe add a light blue background to the button.  
 1. (maybe) apply the material 3 expressive design to the app.  
@@ -13,11 +12,14 @@ This list is updated as soon as the stuff works, only the next few points (TODOs
 
 
 ## Webpage
-1. 
+1. try out Statamic and/or Craft CMS
+1. advertising in general: try to promote it somewhere/somehow..?
+
 
 
 ## App store
 1. have tablet screenshots (tablet with fingerprint?)  
+1. think about iOS implementation 
 
 
 <br /><br /><br />
@@ -32,6 +34,8 @@ This list is updated as soon as the stuff works, only the next few points (TODOs
   "This App Bundle contains native code, and you've not uploaded debug symbols. We recommend that you upload a symbol file to make your crashes and ANRs easier to analyse and debug." and when I analyze my build, I don't have the BUNDLE-METADATA/com.android.tools.build.debugsymbols folder. NDK version 27.3.13750724 is installed.
 
 ## Done
+1. is it possible to minimize the dependencies? Are all of them necessary?
+1. Is the tutorial started at the very first start of the app? Once after installing the app?
 1. implement other un-lock methods, not only fingerprint
 1. when the last export is more than 30 days old, show the warning sign (triangle) not only in the "Datenverwaltung"-card but also on top, left of the lock-database-symbol. When clicking on this warning sign, scroll down to the "Datenverwaltung" to show the explanation.
 1. in the about section: add a text about bug reporting and feature requests. Those may be sent to tageswert@widmedia.ch.
