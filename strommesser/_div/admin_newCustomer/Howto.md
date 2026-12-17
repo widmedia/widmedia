@@ -20,3 +20,9 @@ Store the random info in the sm_kunden pw-manager file as well
 1. if available: set the wlan config to correct values. Hexlify can be found in the micropython code: hexlify_wlan(\<wlan_pw>)
 1. add this config file to my_config.encrypted.zip
 
+
+## generate set-up PDF tailored to customer
+1. is WLAN configured already?
+1. mention the fixed IP -> Fritzbox setup
+
+
