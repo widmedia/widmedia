@@ -1,14 +1,18 @@
+# Formatting
+
+Use the style as in
+
 # What is required in the customer instruction
 
 ## Green box setup
-* picture of RJ45 connector
-* connect the green box (GplugM), setup done already, check whether LED is blinking in about a 1 second rate
-* if no activity is visible, one needs to change polarity of the green box
-   * open it, switch the Jxx switch to the other side
-   * check whether activity is now visible
-* check your router (Fritzbox screenshot). Change the IP to a fixed one and set it to 192.168.178.59
-* open this address on your browser: URL = http://192.168.178.59/cm?cmnd=status%2010
-   * Should get JSON values as follows (screenshot of firefox)
+1. picture of RJ45 connector
+1. connect the green box (GplugM), setup done already, check whether LED is blinking in about a 1 second rate
+1. if no activity is visible, one needs to change polarity of the green box
+   1. open it, switch the Jxx switch to the other side
+   1. check whether activity is now visible
+1. check your router (Fritzbox screenshot). Change the IP to a fixed one and set it to 192.168.178.59
+1. open this address on your browser: URL = http://192.168.178.59/cm?cmnd=status%2010
+   1. Should get JSON values as follows (screenshot of firefox)
 
 
 ## Display setup
